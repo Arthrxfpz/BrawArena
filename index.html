@@ -325,7 +325,10 @@ body{overflow:hidden}
   <p id="matchTxt"></p>
   <div class="btns">
     <button class="btn" id="btnRe">Revanche</button>
-    <button class="btn sec" id="btnMenu">Menu</button>
+    <button class="btn sec" id="btnSelOver">Escolher lutador</button>
+    <button class="btn sec" id="btnMapOver">Escolher arena</button>
+    <button class="btn sec" id="btnRkLobby" hidden>Voltar ao menu Ranqueada</button>
+    <button class="btn sec" id="btnMenu">Menu principal</button>
   </div>
 </div>
 
@@ -1116,6 +1119,8 @@ for(const[id,fn]of[['tbCd',()=>freeCd=!freeCd],['pCd',()=>freeCd=!freeCd],['tbRe
   $(id).addEventListener('click',e=>{e.currentTarget.blur();fn();trainButtons();});
 $('btnMenu').addEventListener('click',toMenu);
 $('btnRe').addEventListener('click',()=>{$('over').classList.add('hide');startMatch();});
+$('btnSelOver').addEventListener('click',()=>wipe(()=>{$('over').classList.add('hide');toSel();},'Escolha seu lutador'));
+$('btnMapOver').addEventListener('click',()=>wipe(()=>{$('over').classList.add('hide');toMap();},'Escolha o lugar'));
 $('cards').addEventListener('click',e=>{const el=e.target.closest('.tile');if(el)clickCard(+el.dataset.i);});
 
 function renderStages(){
@@ -1913,6 +1918,9 @@ function showOver(){
     try{localStorage.setItem('ba_seq',n);localStorage.setItem('ba_rec',best);}catch(e){}
     $('matchTxt').textContent+=' | Sequência: '+n+' | Recorde: '+best;
   }
+  $('over').classList.remove('rkover');$('btnRe').textContent='Revanche';$('btnRkLobby').hidden=true;
+  const semEscolha=!!train||mode==='on';
+  $('btnSelOver').hidden=semEscolha;$('btnMapOver').hidden=semEscolha;
   $('over').classList.remove('hide');
 }
 
@@ -4258,7 +4266,7 @@ function tela(res,troca){
     <span>${top?R.p+' PdR':R.p+' / 100 · faltam '+(100-R.p)+' para '+NOMES[i+1]}</span></div>
   <div class="pn">${res?'<h3>Próximo desafio</h3>'+ln('Patente',NOMES[i])+ln('Força da CPU',Math.round(20+forca()*20)+'%')
     :`<h3>${GR[aba][0]}</h3>`+Array.from({length:GR[aba][2]},(_,k)=>{const j=GR[aba][1]+k;return ln(`<img src="${EMB[j]}" height="34" alt=""> ${NOMES[j]}`,j===i?'◀ você':j<i?'✔':'🔒');}).join('')}</div></main>
-  <footer>${res?'<button class="sm" data-r="lobby">Ver patentes</button>':'<span>🎲 Arena sorteada · CPU '+Math.round(20+forca()*20)+'%</span>'}<button class="go foc" data-r="go">${res?'PRÓXIMA ▶':'INICIAR'}</button></footer>`;
+  <footer>${res?'<button class="sm" data-r="sel">Escolher novo lutador</button><button class="sm" data-r="lobby">Voltar ao menu Ranqueada</button><button class="sm" data-r="menu">Menu principal</button><button class="go foc" data-r="continuar">Continuar ▶</button>':'<button class="go foc" data-r="go">INICIAR</button>'}</footer>`;
   el.querySelectorAll('button').forEach(x=>x.classList.add('btn'));
   el.classList.remove('hide');el.scrollTop=0;
   if(res)setTimeout(()=>{const b=el.querySelector('.bar i');if(b)b.style.width=pct(R.p)+'%';},350);
@@ -4269,6 +4277,8 @@ el.addEventListener('click',e=>{
   if(r==='aba'){aba=+b.dataset.k;tela(ult,true);}
   else if(r==='lobby')tela();
   else if(r==='menu')toMenu();
+  else if(r==='continuar')wipe(()=>{esconder();startMatch();},'Ranqueada · '+NOMES[R.i]);
+  else if(r==='sel')wipe(()=>{esconder();on=true;train=null;mode='1';toSel();},'Escolha seu lutador');
   else wipe(()=>{esconder();on=true;train=null;mode='1';toSel();},'Ranqueada · '+NOMES[R.i]);
 });
 const btn=document.createElement('button');btn.className='btn';
@@ -4305,8 +4315,117 @@ const _over=showOver;showOver=function(){
   const venceu=winner===0,total=M.dado+M.levado;
   const des=.6*(total?M.dado/total:0)+.4*(wins[0]/(wins[0]+wins[1]||1));
   const res=aplicar(venceu,des,false);res.venceu=venceu;M=null;
-  restaurar();rotulo();tela(res);
+  restaurar();rotulo();
+  const sinal=v=>(v>0?'+':'')+v;
+  const sobe=R.i>res.i0,caiu=R.i<res.i0;
+  state='over';
+  $('winTxt').textContent=venceu?'VITÓRIA!':'DERROTA';
+  montarRank(res,venceu);
+  $('over').classList.add('rkover');
+  $('btnRe').textContent='Continuar ▶';
+  $('btnSelOver').hidden=false;$('btnMapOver').hidden=true;$('btnRkLobby').hidden=false;
+  $('over').classList.remove('hide');
+  if(sobe||caiu)setTimeout(()=>celebrar(res),400);
 };
+
+/* ===== animação de mudança de patente ===== */
+const cssFx=document.createElement('style');
+cssFx.textContent=`
+#rkFx{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;font-family:'Lilita One',system-ui,sans-serif}
+#rkFx .fl{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,var(--fx),transparent 62%);animation:rkFl .9s ease-out both}
+#rkFx i{position:absolute;top:0;left:0;opacity:0;background:var(--pc);border-radius:2px;animation:rkFall var(--d) cubic-bezier(.25,.5,.6,1) var(--dl) both}
+#rkFx .bn{position:absolute;left:50%;top:40%;width:max-content;max-width:94vw;text-align:center;animation:rkBn 2.6s cubic-bezier(.2,1.2,.4,1) both}
+#rkFx .bn small{display:block;font-size:clamp(16px,2.4vw,24px);letter-spacing:6px;color:#ffd54a;text-shadow:0 3px 0 #000}
+#rkFx .bn b{display:block;font-weight:400;font-size:clamp(38px,8vw,88px);line-height:1.05;color:#fff;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 6px 0 #000,0 0 36px var(--fx)}
+#rkFx .bn em{display:block;font-style:normal;font-size:clamp(18px,3vw,30px);color:var(--fx);text-shadow:0 3px 0 #000}
+#rank.abalo{animation:rkSh .6s linear}
+@keyframes rkFl{from{opacity:.9}to{opacity:0}}
+@keyframes rkFall{0%{opacity:0;transform:translate(0,-6vh) rotate(0)}8%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--dx),112vh) rotate(var(--rot))}}
+@keyframes rkBn{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}16%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}26%{transform:translate(-50%,-50%) scale(.96)}34%,80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-60%) scale(1.04)}}
+@keyframes rkSh{10%,90%{transform:translateX(-3px)}20%,80%{transform:translateX(5px)}30%,50%,70%{transform:translateX(-8px)}40%,60%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){#rkFx i{display:none}#rank.abalo{animation:none}}
+`;
+document.head.appendChild(cssFx);
+
+let fxT=null,fxS=null;
+function celebrar(res){
+  const sobe=R.i>res.i0,cor=sobe?CORES[R.i]:'#ff4d5e',nome=NOMES[R.i];
+  clearTimeout(fxT);clearTimeout(fxS);
+  document.getElementById('rkFx')?.remove();
+  const f=document.createElement('div');
+  f.id='rkFx';f.style.setProperty('--fx',cor);
+  let pcs='';
+  if(sobe){
+    const cs=[cor,'#ffd54a','#ffffff','#6fe7ff','#ff6bd6'];
+    for(let k=0;k<70;k++){
+      const w=6+Math.random()*7,rot=(Math.random()<.5?-1:1)*(360+Math.random()*720);
+      pcs+=`<i style="left:${(Math.random()*100).toFixed(1)}%;--pc:${cs[k%cs.length]};--dl:${(Math.random()*.6).toFixed(2)}s;--d:${(1.8+Math.random()*1.6).toFixed(2)}s;--dx:${((Math.random()-.5)*30).toFixed(1)}vw;--rot:${rot.toFixed(0)}deg;width:${w.toFixed(0)}px;height:${(w*1.6).toFixed(0)}px"></i>`;
+    }
+  }
+  f.innerHTML=`<div class="fl"></div>${pcs}`;
+  document.body.appendChild(f);
+  sfx(sobe?'win':'ko');
+  if(!sobe){
+    $('over').classList.remove('abalo');void $('over').offsetWidth;$('over').classList.add('abalo');
+    fxS=setTimeout(()=>$('over').classList.remove('abalo'),650);
+  }
+  fxT=setTimeout(()=>f.remove(),2900);
+}
+
+/* ===== tela de fim de partida: opções ===== */
+const cssOver=document.createElement('style');
+cssOver.textContent=`#over.rkover{background:radial-gradient(ellipse at 50% 45%,rgba(8,10,30,.12),rgba(8,10,30,.62) 80%);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#over.rkover #matchTxt{margin:0;max-width:none;font-size:16px;line-height:1.4;text-shadow:none}
+#over.rkover .btns{display:grid;grid-template-columns:repeat(2,minmax(220px,max-content));gap:14px;justify-content:center}
+#over.rkover #btnRe{grid-column:1/-1;justify-self:center;font-size:26px;padding:16px 30px;min-width:300px}`;
+document.head.appendChild(cssOver);
+const cssCard=document.createElement('style');
+cssCard.textContent=`
+.rkCard{display:flex;align-items:center;gap:18px;background:rgba(10,14,34,.86);border:2px solid #ffffff26;border-left:5px solid var(--rc);border-radius:14px;padding:14px 20px;box-shadow:0 12px 32px rgba(0,0,0,.45);width:min(620px,92vw);color:#fff;text-align:left;animation:rkIn .5s ease-out both}
+@keyframes rkIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+.rkEmb{flex:0 0 auto;width:130px;height:130px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(color-mix(in srgb,var(--rc) 55%,transparent),transparent 70%)}
+.rkEmb img{width:118px;height:118px;object-fit:contain}
+.rkPop{animation:rkup .9s cubic-bezier(.2,1.6,.4,1) .15s both}
+.rkInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.rkTag{font-size:14px;letter-spacing:4px;color:#ffd54a}
+.rkTag.up{text-shadow:0 0 14px #ffd54a}
+.rkTag.down{color:#ff7a7a}
+.rkName{font-size:clamp(24px,3.6vw,34px);line-height:1.1;text-shadow:0 3px 0 #000}
+.rkBar{height:14px;transform:skewX(-20deg);background:#000b;border:2px solid #fff5;overflow:hidden}
+.rkBar i{display:block;height:100%;background:linear-gradient(90deg,var(--rc),#fff);transition:width 1.2s ease-out}
+.rkPts{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.rkPts b{font-size:22px}
+.rkLinhas{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;opacity:.8}
+@media(max-width:560px){.rkCard{flex-direction:column;text-align:center}.rkEmb{width:104px;height:104px}.rkEmb img{width:96px;height:96px}.rkInfo{align-items:center;width:100%}.rkPts{width:100%}}
+#over.abalo{animation:rkSh .6s linear}
+@media (prefers-reduced-motion:reduce){#over.abalo{animation:none}}
+`;
+document.head.appendChild(cssCard);
+
+function montarRank(res,venceu){
+  const sinal=v=>(v>0?'+':'')+v;
+  const sobe=R.i>res.i0,caiu=R.i<res.i0,cor=CORES[R.i];
+  const ini=sobe?0:caiu?100:res.p0,fim=Math.min(100,R.p);
+  const tag=sobe?'⬆ PROMOVIDO':caiu?'⬇ REBAIXADO':'PATENTE';
+  $('matchTxt').innerHTML=`<div class="rkCard" style="--rc:${cor}">
+    <div class="rkEmb"><img src="${EMB[R.i]}" alt="${NOMES[R.i]}" class="${sobe?'rkPop':''}"></div>
+    <div class="rkInfo">
+      <div class="rkTag ${sobe?'up':caiu?'down':''}">${tag}</div>
+      <div class="rkName">${NOMES[R.i]}</div>
+      <div class="rkBar"><i id="rkFill" style="width:${ini}%"></i></div>
+      <div class="rkPts"><span>${R.p} / 100 PdR</span><b style="color:${res.delta>0?'#7dff9b':'#ff7a7a'}">${sinal(res.delta)}</b></div>
+      <div class="rkLinhas">${res.linhas.map(l=>`<span>${l[0]} <b>${sinal(l[1])}</b></span>`).join('')}</div>
+    </div></div>`;
+  setTimeout(()=>{const f=document.getElementById('rkFill');if(f)f.style.width=fim+'%';},450);
+}
+{const old=$('btnRe'),nb=old.cloneNode(true);old.replaceWith(nb);
+ nb.addEventListener('click',()=>{
+   $('over').classList.add('hide');
+   if(on)wipe(startMatch,'Ranqueada · '+NOMES[R.i]);
+   else startMatch();
+ });}
+$('btnSelOver').addEventListener('click',()=>wipe(()=>{$('over').classList.add('hide');toSel();},'Escolha seu lutador'));
+$('btnRkLobby').addEventListener('click',()=>wipe(()=>{$('over').classList.add('hide');sair();tela();},'Ranqueada'));
 })();
 </script>
 <!-- MODO ONLINE -->
