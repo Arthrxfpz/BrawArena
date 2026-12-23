@@ -123,7 +123,7 @@ const Rede = (() => {
 
     const usarReserva = () => { if (souDono) { sig.child('mode').set('relay').catch(() => {}); definirModo('relay'); } };
     const aberto = () => {
-      if (souDono && !modo && ctl.readyState === 'open' && rapido && rapido.readyState === 'open') {
+      if (souDono && modo !== 'p2p' && ctl && ctl.readyState === 'open' && rapido && rapido.readyState === 'open') {
         clearTimeout(relogio); sig.child('mode').set('p2p'); definirModo('p2p');
       }
     };
