@@ -12,7 +12,7 @@
   };
   const usarMapa = m => PLATS.splice(0, PLATS.length, ...MAPAS[m].map(p => ({ ...p })));
 
-  let nome = '';
+  let nome = '', online_aberto = false, tarefas = [];
   let sala = null; // { codigo, dono, regras, host, guest, match, link, ... }
   const zerado = () => ({ H: 0, L: 0, R: 0, D: 0, J: 0, A: 0, C: 0, S1: 0, S2: 0, F: 0 });
 
@@ -40,8 +40,15 @@
     telaOnline('onLogin');
     if (!Rede.configurado()) { Telas.aviso('onLogin', 'Falta configurar o Firebase: preencha online/firebase-config.js (veja o LEIA-ME).'); $('bGoogle').disabled = true; return; }
     if (location.protocol === 'file:') { Telas.aviso('onLogin', 'O login do Google não funciona abrindo o arquivo direto. Publique no Firebase Hosting (veja o LEIA-ME).'); $('bGoogle').disabled = true; return; }
-    await ocupado($('bGoogle'), 'onLogin', async () => { await Rede.iniciar(); if (Rede.usuario()) await depoisDoLogin(); });
+    online_aberto = true;
+    await ocupado($('bGoogle'), 'onLogin', async () => {
+      await Rede.iniciar();
+      if (!online_aberto) return Rede.desconectar(); // voltou ao menu enquanto carregava
+      Rede.conectar();
+      if (Rede.usuario()) await depoisDoLogin();
+    });
   }
+  function fecharOnline() { online_aberto = false; Rede.desconectar(); Telas.mostrar(null); orig.toMenu(); }
   async function depoisDoLogin() {
     nome = await Rede.lerNome() || '';
     if (state !== 'on') return;
@@ -55,9 +62,10 @@
 
   /* ---------- sala ---------- */
   function abrirSala(codigo, souDono, sid) {
-    sala = { codigo, dono: souDono, regras: limparRegras(), host: null, guest: null, match: null, link: null, sid: souDono ? null : sid, modo: null, ping: null, n: 0, escutas: [] };
+    sala = { codigo, dono: souDono, regras: limparRegras(), host: null, guest: null, match: null, link: null, sid: souDono ? null : sid, modo: null, ping: null, amostras: [], n: 0, escutas: [] };
     telaOnline('onSala');
     $('codigo').textContent = codigo;
+    ligarTarefas();
     Telas.montarAjustes(mudarRegras, () => sala.regras);
     const ouvir = (parte, fn) => {
       const r = Rede.ref('rooms/' + codigo + '/' + parte), cb = s => { if (sala && sala.codigo === codigo) fn(s.val()); };
@@ -93,12 +101,13 @@
   }
   function fecharLink() {
     if (sala.link) sala.link.fechar();
-    sala.link = null; sala.modo = null; sala.ping = null;
+    sala.link = null; sala.modo = null; sala.ping = null; sala.amostras = [];
   }
   function deixarSala(mensagem) {
     if (!sala) return inicio(mensagem);
     const s = sala;
     fecharLink(); sala = null;
+    desligarTarefas();
     s.escutas.forEach(f => f());
     const r = Rede.ref('rooms/' + s.codigo + (s.dono ? '' : '/guest'));
     r.onDisconnect().cancel(); r.remove().catch(() => {});
@@ -183,6 +192,7 @@
     Telas.mostrar(null); down.clear(); tapped.clear();
     document.activeElement && document.activeElement.blur();
     startMatch();
+    sala.base = [0, 1].map(lutadorPadrao);
     stageSel = arenaAntes;
   }
   function restaurarJogo() {
@@ -209,10 +219,24 @@
   }
 
   /* ---------- estado da partida ---------- */
-  const enxuto = (k, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v;
+  const enxuto = (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v;
+  // só viaja o que difere do padrão; os dois lados conhecem o padrão
+  const GOLPE = { vx: 0, vy: 0, g: 0, w: 10, h: 10, kind: 'm', col: '#fff', follow: 0, ang: 0 };
+  const semFixos = f => { const { ci, bf, plano, pose, ...resto } = f; return resto; };
+  const lutadorPadrao = i => JSON.stringify(semFixos(mk(cur[i], i, false)), enxuto);
+  function diferenca(f, i) {
+    const base = JSON.parse(sala.base[i]), d = {};
+    for (const [k, v] of Object.entries(semFixos(f)))
+      if (JSON.stringify(v, enxuto) !== JSON.stringify(base[k])) d[k] = v;
+    return d;
+  }
   function foto() {
-    const lutadores = F.map(f => { const { ci, bf, plano, pose, ...resto } = f; return resto; });
-    const golpes = hits.map(h => { const { hit, owner, ...resto } = h; resto.o = owner.id; return resto; });
+    const lutadores = F.map(diferenca);
+    const golpes = hits.map(h => {
+      const { hit, owner, ...resto } = h;
+      for (const k in GOLPE) if (resto[k] === GOLPE[k]) delete resto[k];
+      resto.o = owner.id; return resto;
+    });
     const efeitos = FX.map(e => e.k === 'ghost' ? { ...e, f: { ...e.f, ci: CH.indexOf(e.f.ci) } } : e);
     return JSON.parse(JSON.stringify({
       t: 's', n: sala.n, q: ++sala.seq, st: state, hs: hitstop, ev: sala.eventos.splice(0, 60),
@@ -225,8 +249,8 @@
     sala.ultimoSeq = s.q; sala.ultimoEstado = performance.now(); sala.semNovo = 0; sala.hs = s.hs;
     for (const [tipo, ...a] of s.ev) { if (tipo === 'b') orig.burst(...a); else if (tipo === 's' && SFX[a[0]]) orig.sfx(...a); }
     ({ rs, rt, round, wins, koWinner, winner, shake, frameN, roundTime, tempoFim } = s.g);
-    s.F.forEach((d, i) => Object.assign(F[i], d));
-    hits = s.H.map(h => Object.assign(h, { owner: F[h.o], hit: new Set() }));
+    s.F.forEach((d, i) => Object.assign(F[i], JSON.parse(sala.base[i]), d));
+    hits = s.H.map(h => Object.assign({ ...GOLPE }, h, { owner: F[h.o], hit: new Set() }));
     FX = s.X.map(e => e.k === 'ghost' ? { ...e, f: { ...e.f, ci: CH[e.f.ci] } } : e);
     IMP = s.I; FLOAT = s.L;
     if (s.st === 'over' && state === 'game') telaFinal();
@@ -234,12 +258,16 @@
 
   /* ---------- mensagens ---------- */
   function ping() { if (sala && sala.link && sala.dono && sala.modo) sala.link.enviar({ t: 'ping', ts: performance.now() }); }
-  setInterval(ping, 2000);
+  // ping estável: valor do meio das últimas 5 medidas (um pico isolado não aparece nem muda o atraso)
+  function medir(ms) {
+    sala.amostras.push(ms); if (sala.amostras.length > 5) sala.amostras.shift();
+    sala.ping = Math.round([...sala.amostras].sort((a, b) => a - b)[sala.amostras.length >> 1]);
+  }
   function receber(m) {
     if (!sala) return;
     if (m.t === 's') aplicar(m);
     else if (m.t === 'ping') sala.link.enviar({ t: 'pong', ts: m.ts });
-    else if (m.t === 'pong') { sala.ping = Math.round(performance.now() - m.ts); sala.link.enviar({ t: 'ms', v: sala.ping }); if (state === 'on') pintarSala(); }
+    else if (m.t === 'pong') { medir(performance.now() - m.ts); sala.link.enviar({ t: 'ms', v: sala.ping }); if (state === 'on') pintarSala(); }
     else if (m.t === 'ms') { sala.ping = m.v | 0; if (state === 'on') pintarSala(); }
     else if (m.t === 'i' && sala.dono && m.n === sala.n) {
       sala.ultimoCmd = performance.now();
@@ -275,7 +303,8 @@
     return sala.atraso.length > n ? sala.atraso.shift() : zerado();
   };
   let gravando = false;
-  burst = (...a) => { orig.burst(...a); if (gravando) sala.eventos.push(['b', ...a]); };
+  // via servidor, os rastros de 1 partícula não são enviados (só enfeite)
+  burst = (...a) => { orig.burst(...a); if (gravando && (a[2] > 1 || sala.modo === 'p2p')) sala.eventos.push(['b', ...a]); };
   sfx = (n, a) => { orig.sfx(n, a); if (gravando) sala.eventos.push(['s', n, a]); };
 
   gameStep = () => {
@@ -285,13 +314,16 @@
       gravando = true;
       try { orig.gameStep(); } finally { gravando = false; }
       if (rs !== 'play') { sala.toques = {}; sala.atraso = []; }
-      if (state === 'game' && ++sala.quadro % (sala.modo === 'p2p' ? 2 : 3) === 0 && sala.link) sala.link.enviarRapido(foto());
+      // direta: 30 estados por segundo; via servidor: 15 (gasta menos e o ping oscila menos)
+      if (state === 'game' && ++sala.quadro >= (sala.modo === 'p2p' ? 2 : 4) && sala.link && sala.link.livre) {
+        sala.quadro = 0; sala.link.enviarRapido(foto());
+      }
     } else comoConvidado();
   };
   function comoConvidado() {
     const i = locais(), seg = { H: i.H, L: i.L, R: i.R, D: i.D }, toques = ['J', 'A', 'C', 'S1', 'S2', 'F'].filter(k => i[k]);
     const agora = JSON.stringify(seg);
-    if (sala.link && (toques.length || agora !== sala.ultimoEnvio || ++sala.quadro % 12 === 0)) {
+    if (sala.link && (toques.length || agora !== sala.ultimoEnvio || ++sala.quadro % (sala.modo === 'p2p' ? 12 : 30) === 0)) {
       sala.link.enviar({ t: 'i', n: sala.n, h: seg, p: toques, m: toques.includes('C') ? sala.mira : 0 });
       sala.ultimoEnvio = agora; if (toques.includes('C')) sala.mira = 0;
     }
@@ -321,21 +353,46 @@
   toMenu = () => {
     if (online()) { if (state === 'game') togglePause(); return; }
     if (sala) return deixarSala();
-    Telas.mostrar(null); orig.toMenu();
+    if (online_aberto) return fecharOnline();
+    orig.toMenu();
   };
 
   // se o dono trocar de aba, o navegador pausa o desenho: um relógio separado mantém a partida viva
-  const relogio = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));
-  relogio.onmessage = () => { if (document.hidden && online() && sala.dono) for (let i = 0; i < 3; i++) step(); };
-  // convidado sem receber nada por muito tempo
-  setInterval(() => {
-    if (online() && !sala.dono && state === 'game' && !document.hidden && performance.now() - sala.ultimoEstado > 15000)
-      deixarSala('A conexão com o dono da sala caiu.');
-  }, 2000);
+  function ligarTarefas() {
+    desligarTarefas();
+    const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }));
+    const relogio = new Worker(url); URL.revokeObjectURL(url);
+    relogio.onmessage = () => { if (document.hidden && online() && sala.dono) for (let i = 0; i < 3; i++) step(); };
+    const medidor = setInterval(ping, 2000);
+    // convidado sem receber nada por muito tempo
+    const vigia = setInterval(() => {
+      if (online() && !sala.dono && state === 'game' && !document.hidden && performance.now() - sala.ultimoEstado > 15000)
+        deixarSala('A conexão com o dono da sala caiu.');
+    }, 2000);
+    tarefas = [() => relogio.terminate(), () => clearInterval(medidor), () => clearInterval(vigia)];
+  }
+  function desligarTarefas() { tarefas.splice(0).forEach(f => f()); }
+
+  /* ---------- ping no topo da tela durante a luta ---------- */
+  const hudOriginal = drawHUD;
+  drawHUD = () => {
+    hudOriginal();
+    if (!online()) return;
+    const ms = sala.ping, cor = ms == null ? '#9aa3bf' : ms < 80 ? '#6ee05a' : ms < 160 ? '#ffd166' : '#ff5a66';
+    const barras = ms == null ? 0 : ms < 80 ? 3 : ms < 160 ? 2 : 1;
+    const texto = (ms == null ? '...' : ms + ' ms') + (sala.modo === 'p2p' ? ' · direta' : ' · servidor');
+    g.save();
+    g.font = '15px Lilita One,system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const larg = g.measureText(texto).width + 40, x = W / 2 - larg / 2;
+    g.fillStyle = 'rgba(8,12,30,.85)'; rr(x, 3, larg, 21, 10); g.fill();
+    for (let k = 0; k < 3; k++) { g.fillStyle = k < barras ? cor : 'rgba(255,255,255,.2)'; g.fillRect(x + 10 + k * 6, 15 - k * 4, 4, 5 + k * 4); }
+    g.fillStyle = cor; g.fillText(texto, x + 32, 14);
+    g.restore();
+  };
 
   /* ---------- botões ---------- */
   $('btnOnline').addEventListener('click', abrir);
-  document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', () => { Telas.mostrar(null); orig.toMenu(); }));
+  document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', fecharOnline));
   $('bGoogle').onclick = () => ocupado($('bGoogle'), 'onLogin', async () => { await Rede.entrarGoogle(); await depoisDoLogin(); });
   $('fNome').onsubmit = e => {
     e.preventDefault();
