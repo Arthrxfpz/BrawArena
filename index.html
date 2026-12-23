@@ -4122,6 +4122,193 @@ stageIdx=0;sceneTag();
 STAGES.forEach((_,i)=>setTimeout(()=>{if(state!=='game')art(i);},300+i*200)); // prepara as artes para a troca não engasgar
 requestAnimationFrame(loop);
 </script>
+<!-- MODO RANQUEADO -->
+<script>
+const EMB=(()=>{
+const O='#1a1020';
+const P=(d,f,w=5)=>`<path d="${d}" fill="${f}" stroke="${O}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const gem=(x,y,r,c)=>P(`M${x} ${y-r*1.3}L${x+r} ${y}L${x} ${y+r*1.3}L${x-r} ${y}Z`,c,4)+`<path d="M${x} ${y-r*1.3}L${x} ${y+r*1.3}L${x-r} ${y}Z" fill="#fff" opacity=".35"/>`;
+const star=(x,y,r,n,q)=>'M'+Array.from({length:n*2},(_,k)=>{const a=k*Math.PI/n-Math.PI/2,d=k%2?r*q:r;return(x+Math.cos(a)*d).toFixed(1)+' '+(y+Math.sin(a)*d).toFixed(1);}).join('L')+'Z';
+/* [claro, médio, escuro, fundo, asas] */
+const T=[['#ffd0a0','#d9854a','#8a4522','#4a2415','#d9854a'],['#ffffff','#b9c0d4','#666d85','#343a52','#b9c0d4'],
+['#fff3a6','#ffc52e','#b86e00','#5a3400','#ffc52e'],['#ffffff','#a8ecff','#3a9fc4','#0f4a72','#d5f6ff'],
+['#d8f6ff','#38b6ff','#1259c9','#0a2160','#8fdcff'],['#fff0a0','#ffbd2e','#a85f00','#3a0f7a','#a45bff'],['#fff0a0','#ffbd2e','#a85f00','#7a0a18','#ff3b3b']];
+const Q=[3,3,3,3,4,4,1],N=['BRONZE','PRATA','OURO','PLATINA','DIAMANTE','MESTRE','DESAFIANTE'],out=[];
+Q.forEach((q,t)=>{for(let k=1;k<=q;k++){
+  const[a,b,c,f,w]=T[t],lv=t===6?4:k,alto=t>=4;
+  let s=`<defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><radialGradient id="h"><stop offset=".3" stop-color="${w}" stop-opacity=".8"/><stop offset="1" stop-color="${w}" stop-opacity="0"/></radialGradient></defs>`;
+  if(t>=3)s+=`<circle cx="150" cy="135" r="${105+lv*11}" fill="url(#h)"/>`;
+  /* asas: mais penas a cada nível */
+  let asa='';const n=(alto?3:0)+lv-(alto?0:1);
+  for(let j=n-1;j>=0;j--){const y=92+j*23,L=alto?128-j*9:108-j*10;
+    asa+=P(`M112 ${y+28}L${150-L} ${y-24-(alto?lv*4:0)}L${166-L} ${y+10}L118 ${y+52}Z`,alto&&j%2===0?w:'url(#m)');}
+  /* louros */
+  for(let j=0;j<5;j++){const x=[78,83,93,108,127][j],y=[152,176,197,213,224][j];
+    asa+=P(`M${x} ${y}q-30 -4 -34 -24q28 0 34 24Z`,'url(#m)',4);}
+  s+=asa+`<g transform="matrix(-1 0 0 1 300 0)">${asa}</g>`;
+  if(t===5&&k===4)s+=`<ellipse cx="150" cy="24" rx="50" ry="11" fill="none" stroke="#ffe27a" stroke-width="7"/>`;
+  /* coroa */
+  if(t>=5||lv>=3){const h=t>=5?22+lv*4:lv*6;
+    s+=P(`M95 85L88 ${58-h/2}L120 ${66-h/3}L150 ${48-h}L180 ${66-h/3}L212 ${58-h/2}L205 85Z`,'url(#m)');
+    if(alto)s+=gem(150,58-h/2,9,t===6?'#ff3b3b':w);}
+  else if(lv===2)s+=gem(150,58,10,'url(#m)');
+  s+=P('M150 62L220 90L212 168Q196 208 150 234Q104 208 88 168L80 90Z','url(#m)',7)+P('M150 82L201 103L195 164Q182 192 150 212Q118 192 105 164L99 103Z',f);
+  if(t<4)s+=P(star(150,139,44,5,.45),'url(#m)');
+  else if(t===4)s+=P('M124 107H176L197 132L150 193L103 132Z','#2f9dff')+`<path d="M103 132H197M124 107L133 132L150 193L167 132L176 107M133 132L150 107L167 132" fill="none" stroke="#e4f8ff" stroke-width="3"/>`;
+  else if(t===5)s+=P('M108 112L150 154L192 112L182 158L150 194L118 158Z','url(#m)')+gem(150,122,17,'#a45bff');
+  else s+=P(star(150,142,56,4,.28),'url(#m)');
+  if(alto)s+=gem(150,222,12,t===4?'#38b6ff':w);
+  /* placa */
+  const nome=N[t]+(t===6?'':' '+k);
+  s+=P('M46 240H254L276 263L254 288H46L24 263Z','url(#m)',6)+P('M54 248H246L262 263L246 280H54L38 263Z',f,3)+
+    `<text x="150" y="275" text-anchor="middle" font-family="'Lilita One','Arial Black',Impact,sans-serif" font-size="30" font-weight="900" fill="#fff" stroke="${O}" stroke-width="4" paint-order="stroke">${nome}</text>`;
+  out.push('data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 296" width="300" height="296">${s}</svg>`));
+}});
+return out;})();
+(()=>{
+const NOMES=[],CORES=[];
+[['Bronze',3,'#e39a62'],['Prata',3,'#cdd2e0'],['Ouro',3,'#ffd23f'],['Platina',3,'#6fe3ff'],['Diamante',4,'#3fa9ff'],['Mestre',4,'#b36bff']].forEach(([n,q,c])=>{for(let k=1;k<=q;k++){NOMES.push(n+' '+k);CORES.push(c);}});
+NOMES.push('Desafiante');CORES.push('#ff5347');
+const TOP=NOMES.length-1,KEY='ba_rank',BASE=LV.slice(0,5);
+let R={i:0,p:0,v:0,d:0,seq:0,pend:false},on=false,M=null,nivel=level;
+try{Object.assign(R,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(R));}catch(e){}};
+
+/* força da CPU: 0 (Muito fácil) a 4 (Muito difícil), conforme a patente */
+function forca(){
+  let x=R.i/TOP*3.8+(R.i===TOP?.2:0);
+  if(R.seq<=-2)x-=Math.min(.6,(-R.seq-1)*.25); // derrotas seguidas: alivia
+  if(R.seq>=3)x+=.2;
+  return Math.max(0,Math.min(4,x));
+}
+function cpu(){
+  const x=forca(),a=BASE[Math.floor(x)],b=BASE[Math.ceil(x)],t=x%1,mix=(p,q)=>p+(q-p)*t,o={};
+  for(const k in b){const p=a[k]??0,q=b[k]??0;o[k]=Array.isArray(q)?q.map((v,j)=>mix(p[j],v)):typeof q==='number'?mix(p,q):q;}
+  o.reage=Math.round(o.reage);o.recua=o.recua>=.5?1:0;o.furia=o.furia>=.5?1:0;o.nome=NOMES[R.i];return o;
+}
+/* pontos: cada patente tem 100 PdR */
+function aplicar(venceu,des,abandono){
+  const i0=R.i,p0=R.p;let linhas;
+  if(venceu){
+    R.v++;R.seq=Math.max(1,R.seq+1);
+    linhas=[['Vitória',22],['Desempenho',Math.round(des*16)],['Sequência de vitórias',Math.min(8,(R.seq-1)*2)]];
+  }else{
+    R.d++;R.seq=Math.min(-1,R.seq-1);
+    const perda=10+Math.round(i0*.8);
+    linhas=abandono?[['Abandono',-(perda+8)]]:[['Derrota',-perda],['Desempenho',Math.round(des*perda*.7)]];
+  }
+  const delta=linhas.reduce((s,l)=>s+l[1],0);
+  R.p+=delta;
+  while(R.i<TOP&&R.p>=100){R.p-=100;R.i++;}
+  while(R.p<0&&R.i>0){R.p+=100;R.i--;}
+  R.p=Math.max(0,R.p);R.pend=false;save();
+  return{linhas,delta,i0,p0};
+}
+if(R.pend)aplicar(false,0,true); // fechou o jogo no meio da partida
+
+const css=document.createElement('style');
+css.textContent=`#rank{--f:'Lilita One',system-ui;justify-content:flex-start;align-items:stretch;gap:0;padding:0;overflow:auto;background:linear-gradient(115deg,#0000 55%,#ffffff0a 55% 70%,#0000 70%),radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--rc) 45%,#101425),#06070d 72%);color:#fff;font-family:var(--f);z-index:30}
+#rank>*{flex:none}
+#rank header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#000a;border-bottom:3px solid var(--rc)}
+#rank header h2{margin:0;font:clamp(18px,3vw,28px) var(--f);color:#fff;flex:1;text-align:left}
+#rank button{font-family:var(--f);cursor:pointer;width:auto;min-width:0}
+#rank .tabs{display:flex;gap:4px;justify-content:safe center;overflow-x:auto;padding:8px}
+#rank .tab{border:0;border-bottom:4px solid transparent;background:#ffffff10;color:#fff9;padding:4px 10px;font-size:13px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+#rank .tab img{display:block;height:44px;margin:auto}
+#rank .tab.on{background:color-mix(in srgb,var(--rc) 45%,#0008);border-color:#ffd54a;color:#fff}
+#rank main{flex:1 0 auto;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:0 18px}
+#rank .pn{background:linear-gradient(#141a30e6,#0a0d1ae6);border:1px solid #ffffff26;border-left:4px solid var(--rc);border-radius:6px;padding:12px 14px;max-width:270px;width:100%;box-sizing:border-box;text-align:left}
+#rank .pn h3{margin:0 0 6px;font:17px var(--f);color:#ffd54a}
+#rank .ln{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #fff1;font-size:14px}
+#rank .mid{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:min(380px,40vw)}
+#rank .pal{position:relative;display:grid;place-items:center}
+#rank .pal:before{content:'';position:absolute;width:min(62vh,420px);aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(color-mix(in srgb,var(--rc) 40%,transparent) 0 8deg,transparent 8deg 24deg);mask:radial-gradient(#000,#0000 68%);animation:rkr 30s linear infinite}
+#rank .pal:after{content:'';position:absolute;bottom:-4px;width:70%;height:22px;border-radius:50%;background:radial-gradient(var(--rc),#0000 70%)}
+#rank .em{position:relative;z-index:1;height:min(42vh,270px);animation:rkf 2.6s ease-in-out infinite}
+#rank .up{animation:rkup 1s cubic-bezier(.2,1.6,.4,1)}
+#rank .nm{font-size:clamp(22px,3.4vw,34px);text-shadow:0 3px 0 #000;z-index:1}
+#rank .bar{width:100%;height:18px;transform:skewX(-20deg);background:#000b;border:2px solid #fff5;overflow:hidden}
+#rank .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--rc),#fff);transition:width 1.2s}
+#rank footer{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 18px 16px}
+#rank .sm{background:#1b2240;color:#fff;border:2px solid #fff3;border-radius:6px;padding:9px 18px;font-size:16px}
+#rank .go{background:linear-gradient(#fff07a,#ffc400 55%,#f29400);color:#2a1800;border:3px solid #fff3b0;padding:12px 48px;font-size:clamp(20px,3vw,30px);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+#rank button:focus-visible,#rank button.foc{outline:3px solid #fff;outline-offset:-5px}
+@media(max-width:760px){#rank main{grid-template-columns:1fr}#rank .pn{margin:auto}#rank .mid{order:-1;min-width:0;width:100%}}
+@keyframes rkr{to{transform:rotate(360deg)}}@keyframes rkf{50%{transform:translateY(-8px)}}@keyframes rkup{from{transform:scale(.1) rotate(-12deg);filter:brightness(5)}}`;
+document.head.appendChild(css);
+const el=document.createElement('div');el.id='rank';el.className='scr hide';$('menu').after(el);
+
+const esconder=()=>el.classList.add('hide');
+const GR=[['Bronze',0,3],['Prata',3,3],['Ouro',6,3],['Platina',9,3],['Diamante',12,4],['Mestre',16,4],['Desafiante',20,1]],grupo=i=>GR.findIndex(x=>i>=x[1]&&i<x[1]+x[2]);
+let aba=0,ult=null,arena=-1;
+function tela(res,troca){
+  if(!troca){aba=grupo(R.i);ult=res;}
+  state='rank';
+  ['menu','sel','over','map','diff','pause'].forEach(id=>$(id).classList.add('hide'));
+  const i=R.i,top=i===TOP,sub=res&&i>res.i0,caiu=res&&i<res.i0,pct=v=>top?Math.min(100,v%100):v;
+  el.style.setProperty('--rc',CORES[i]);
+  const sinal=v=>(v>0?'+':'')+v;
+  const ln=(n,v)=>`<div class="ln"><span>${n}</span><span>${v}</span></div>`,g=grupo(i);
+  el.innerHTML=`<header><button class="sm" data-r="menu">◀ Voltar</button><h2>${!res?'PARTIDA RANQUEADA':sub?'⬆ PROMOVIDO!':caiu?'⬇ Caiu de patente':res.venceu?'VITÓRIA!':'DERROTA'}</h2><span>${R.p} PdR</span></header>
+  ${res?'':`<nav class="tabs">${GR.map((x,k)=>`<button class="tab${k===aba?' on':''}" data-r="aba" data-k="${k}"><img src="${EMB[x[1]+x[2]-1]}" alt="">${x[0]}</button>`).join('')}</nav>`}
+  <main><div class="pn">${res?'<h3>Resumo da partida</h3>'+res.linhas.map(l=>ln(l[0],sinal(l[1]))).join('')+ln('Total',`<b style="color:${res.delta>0?'#7dff9b':'#ff7a7a'}">${sinal(res.delta)} PdR</b>`)
+    :'<h3>Seu histórico</h3>'+ln('Vitórias',R.v)+ln('Derrotas',R.d)+ln('Aproveitamento',(R.v+R.d?Math.round(R.v/(R.v+R.d)*100):0)+'%')+ln('Sequência',R.seq>0?R.seq+' vitória(s)':R.seq<0?-R.seq+' derrota(s)':'—')}</div>
+  <div class="mid"><div class="pal"><img class="em${sub?' up':''}" src="${EMB[i]}" alt="${NOMES[i]}"></div><div class="nm">${NOMES[i]}</div>
+    <div class="bar"><i style="width:${pct(res?(sub?0:caiu?100:res.p0):R.p)}%"></i></div>
+    <span>${top?R.p+' PdR':R.p+' / 100 · faltam '+(100-R.p)+' para '+NOMES[i+1]}</span></div>
+  <div class="pn">${res?'<h3>Próximo desafio</h3>'+ln('Patente',NOMES[i])+ln('Força da CPU',Math.round(20+forca()*20)+'%')
+    :`<h3>${GR[aba][0]}</h3>`+Array.from({length:GR[aba][2]},(_,k)=>{const j=GR[aba][1]+k;return ln(`<img src="${EMB[j]}" height="34" alt=""> ${NOMES[j]}`,j===i?'◀ você':j<i?'✔':'🔒');}).join('')}</div></main>
+  <footer>${res?'<button class="sm" data-r="lobby">Ver patentes</button>':'<span>🎲 Arena sorteada · CPU '+Math.round(20+forca()*20)+'%</span>'}<button class="go foc" data-r="go">${res?'PRÓXIMA ▶':'INICIAR'}</button></footer>`;
+  el.querySelectorAll('button').forEach(x=>x.classList.add('btn'));
+  el.classList.remove('hide');el.scrollTop=0;
+  if(res)setTimeout(()=>{const b=el.querySelector('.bar i');if(b)b.style.width=pct(R.p)+'%';},350);
+}
+el.addEventListener('click',e=>{
+  const b=e.target.closest('[data-r]');if(!b)return;
+  const r=b.dataset.r;
+  if(r==='aba'){aba=+b.dataset.k;tela(ult,true);}
+  else if(r==='lobby')tela();
+  else if(r==='menu')toMenu();
+  else wipe(()=>{esconder();on=true;train=null;mode='1';toSel();},'Ranqueada · '+NOMES[R.i]);
+});
+const btn=document.createElement('button');btn.className='btn';
+btn.innerHTML='🏆 Ranqueada<span></span>';
+document.querySelector('#menu .btns').prepend(btn);
+const rotulo=()=>btn.querySelector('span').textContent=NOMES[R.i]+' · '+R.p+' PdR';
+rotulo();
+btn.addEventListener('click',()=>wipe(()=>tela(),'Ranqueada'));
+
+function restaurar(){if(LV.length>5){LV.length=5;level=nivel;}}
+function sair(){
+  if(M){aplicar(false,0,true);M=null;}
+  on=false;restaurar();esconder();rotulo();
+}
+const _menu=toMenu;toMenu=function(){sair();_menu();};
+['btnMenu','btnQuit','tbMenu'].forEach(id=>$(id).addEventListener('click',sair));
+
+const _diff=toDiff;toDiff=function(){if(on)startMatch();else _diff();}; // na ranqueada não se escolhe dificuldade
+const _start=startMatch;startMatch=function(){
+  restaurar();
+  if(on){nivel=level;LV.push(cpu());level=5;M={dado:0,levado:0};R.pend=true;save();}
+  if(!on){_start();return;}
+  const antes=stageSel;let n;do{n=Math.random()*STAGES.length|0;}while(n===arena);
+  stageSel=arena=n;_start();stageSel=antes;
+};
+const _after=afterSel;afterSel=function(){if(on)wipe(startMatch,'Sorteando arena...');else _after();};
+const _rs=renderSel;renderSel=function(){_rs();$('stages').style.display=on?'none':'';if(on)$('selHint').textContent='Ranqueada: escolha seu lutador. A arena é sorteada.';};
+const _hit=applyHit;applyHit=function(f,h){
+  const a=F[0].hp,b=F[1].hp;_hit(f,h);
+  if(M){M.levado+=Math.max(0,a-F[0].hp);M.dado+=Math.max(0,b-F[1].hp);}
+};
+const _over=showOver;showOver=function(){
+  if(!M){_over();return;}
+  const venceu=winner===0,total=M.dado+M.levado;
+  const des=.6*(total?M.dado/total:0)+.4*(wins[0]/(wins[0]+wins[1]||1));
+  const res=aplicar(venceu,des,false);res.venceu=venceu;M=null;
+  restaurar();rotulo();tela(res);
+};
+})();
+</script>
 <!-- MODO ONLINE -->
 <script src="online/firebase-config.js"></script>
 <script src="online/rede.js"></script>
