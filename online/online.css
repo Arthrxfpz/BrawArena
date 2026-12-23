@@ -1,0 +1,53 @@
+/* telas do modo online */
+.scr.on{touch-action:pan-y}
+.on input{user-select:text;-webkit-user-select:text;font:22px 'Lilita One',system-ui;padding:10px 14px;border-radius:10px;border:3px solid #2c365f;background:#0d1330;color:#fff;text-align:center;min-width:0}
+.on input:focus,.on select:focus{outline:3px solid #ffd166}
+.on form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.on form .btn{min-width:130px}
+.on .btn:disabled{filter:grayscale(1) brightness(.7);cursor:default;transform:none}
+.aviso{color:#ff9a9a;max-width:560px;min-height:1.2em}
+.painel{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;background:rgba(10,16,40,.88);border:2px solid rgba(255,255,255,.15);border-radius:18px}
+.ou{opacity:.7;font-size:14px}
+#iCodigo{width:170px;text-transform:uppercase;letter-spacing:5px}
+.linha{display:flex;gap:18px}
+.link{background:none;border:0;color:#a8e0ff;font:15px 'Lilita One',system-ui;text-decoration:underline;cursor:pointer}
+
+#onSala{padding-top:14px}
+.topo{display:flex;gap:6px 24px;flex-wrap:wrap;justify-content:center;align-items:center}
+#codigo{font-size:34px;font-weight:400;letter-spacing:6px;color:#ffd166;user-select:text;-webkit-user-select:text;vertical-align:middle}
+.sala{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;width:min(1040px,100%);align-items:start}
+.sala section{background:rgba(10,16,40,.88);border:2px solid rgba(255,255,255,.15);border-radius:16px;padding:12px}
+.duelo{display:flex;align-items:stretch;gap:8px}
+.duelo>b{align-self:center;font-size:28px;font-weight:400;color:#ffd166}
+.vaga{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px;border-radius:12px;background:#151c3d;border:3px solid #2c365f;min-height:196px;overflow-wrap:anywhere}
+.vaga.ok{border-color:#6ee05a;box-shadow:0 0 14px rgba(110,224,90,.5)}
+.vaga b{font-size:19px;font-weight:400}
+.vaga canvas{width:120px;height:110px;max-width:100%;object-fit:contain}
+.vaga small{opacity:.7;font-size:12px}
+.vaga em{font-style:normal;font-size:13px;color:#6ee05a;min-height:1.2em}
+.vaga .q{font-size:64px;line-height:100px;opacity:.5}
+.grade{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:10px}
+.grade button{padding:0 0 2px;border:3px solid #4a3a22;background:linear-gradient(var(--d),#0c0810);color:#fff;font:12px 'Lilita One',system-ui;cursor:pointer;border-radius:8px}
+.grade canvas{width:100%;height:auto}
+.grade span{display:block}
+.grade button.sel{border-color:#ffd166;box-shadow:0 0 12px #ffd166}
+.grade button:disabled{opacity:.3;cursor:default}
+.dica{font-size:13px;opacity:.75;margin-top:8px}
+.ajustes{max-height:min(520px,70vh);overflow:auto;text-align:left;touch-action:pan-y}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.presets button,.liberados button{font:13px 'Lilita One',system-ui;padding:5px 10px;border-radius:8px;border:2px solid #ffd166;background:#151c3d;color:#fff;cursor:pointer}
+.presets[hidden]{display:none}
+.ajustes fieldset{border:0;border-top:2px solid #2c365f;padding:6px 0;margin:0}
+.ajustes legend{color:#ffd166;padding-right:8px}
+.ajustes label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:3px 0}
+.ajustes select{width:52%;font:14px 'Lilita One',system-ui;padding:4px;border-radius:8px;background:#0d1330;color:#fff;border:2px solid #2c365f}
+.ajustes select.mudou{border-color:#ffd166;color:#ffd166}
+.ajustes select:disabled{opacity:.85;-webkit-text-fill-color:currentColor}
+.liberados{display:flex;gap:5px;flex-wrap:wrap}
+.liberados button{border-color:#6ee05a}
+.liberados button.off{border-color:#555;opacity:.45;text-decoration:line-through}
+.liberados button:disabled,.presets button:disabled{cursor:default}
+
+#onPausa{z-index:7}
+#onOver{justify-content:space-between;padding:6vh 12px;background:linear-gradient(rgba(8,10,30,.8),transparent 30%,transparent 70%,rgba(8,10,30,.85))}
+@media (max-width:760px){.sala{grid-template-columns:1fr}.ajustes{max-height:none}}
