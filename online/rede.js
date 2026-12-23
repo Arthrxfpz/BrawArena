@@ -5,7 +5,7 @@
      as mensagens passam pelo próprio Realtime Database. */
 const Rede = (() => {
   const VERSAO = '13.5.1';
-  let db = null, auth = null, carregando = null;
+  let db = null, auth = null, carregando = null, desligando = 0;
 
   const configurado = () => {
     const c = window.FIREBASE_CONFIG;
@@ -33,6 +33,13 @@ const Rede = (() => {
     })();
     carregando.catch(() => carregando = null);
     return carregando;
+  }
+
+  // a conexão com o banco só existe enquanto o jogador está no modo online
+  function conectar() { clearTimeout(desligando); if (db) db.goOnline(); }
+  function desconectar() { // espera um instante para as últimas gravações saírem
+    clearTimeout(desligando);
+    desligando = setTimeout(() => { if (db) db.goOffline(); }, 1500);
   }
 
   const usuario = () => auth && auth.currentUser;
@@ -95,7 +102,7 @@ const Rede = (() => {
     const escutas = [];
     const ouvir = (r, evento, fn) => { r.on(evento, fn, () => {}); escutas.push(() => r.off(evento, fn)); };
     let pc = null, ctl = null, rapido = null, modo = null, fechado = false, relogio = 0;
-    const fila = []; let remotos = [];
+    const fila = []; let remotos = [], pendentes = 0;
 
     const definirModo = m => {
       if (modo === m || fechado) return;
@@ -115,7 +122,7 @@ const Rede = (() => {
       if (fechado || !modo) return;
       const t = JSON.stringify(obj);
       if (modo === 'p2p' && rapido && rapido.readyState === 'open') { if (rapido.bufferedAmount < 65536) rapido.send(t); }
-      else saida.child('snap').set(t).catch(() => {});
+      else { pendentes++; const fim = () => pendentes--; saida.child('snap').set(t).then(fim, fim); }
     }
     // canal reserva: sempre ouvindo
     ouvir(entrada.child('msg'), 'child_added', s => { receber(s.val()); s.ref.remove().catch(() => {}); });
@@ -176,6 +183,11 @@ const Rede = (() => {
     return {
       enviar, enviarRapido,
       get modo() { return modo; },
+      // rede lenta: não empilha estados (é o que faz o ping disparar)
+      get livre() {
+        if (modo === 'p2p' && rapido) return rapido.bufferedAmount < 16384;
+        return pendentes < 4;
+      },
       fechar() {
         fechado = true; clearTimeout(relogio);
         escutas.splice(0).forEach(f => f());
@@ -184,5 +196,5 @@ const Rede = (() => {
     };
   }
 
-  return { configurado, iniciar, usuario, entrarGoogle, sair, lerNome, salvarNome, criarSala, entrarSala, ligar, ref };
+  return { configurado, iniciar, conectar, desconectar, usuario, entrarGoogle, sair, lerNome, salvarNome, criarSala, entrarSala, ligar, ref };
 })();
